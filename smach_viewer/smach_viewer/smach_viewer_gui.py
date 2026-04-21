@@ -51,6 +51,10 @@ import time
 import wx
 import wx.richtext
 
+import locale
+locale.setlocale(locale.LC_ALL,'C')
+
+
 import textwrap
 
 from smach_viewer.xdot.xdot_qt import *
@@ -175,15 +179,18 @@ class ContainerNode:
         self._active_states = msg.active_states
 
         # Unpack the user data
-        while rclpy.ok():
-            try:
-                self._local_data._data = pickle.loads(base64.b64decode(msg.local_data))
-                break
-            except ImportError as ie:
-                # This will only happen once for each package
-                modulename = ie.args[0][16:]
-                packagename = modulename[0 : modulename.find(".")]
-                self._local_data._data = pickle.loads(base64.b64decode(msg.local_data))
+        try:
+            local_data = bytes(msg.local_data)
+            # Valid base64 must be multiple of 4 after padding, and at least 4 bytes
+            if len(local_data) >= 4:
+                missing_padding = len(local_data) % 4
+                if missing_padding:
+                    local_data += b'=' * (4 - missing_padding)
+                self._local_data._data = pickle.loads(base64.b64decode(local_data))
+            else:
+                self._local_data._data = {}
+        except Exception as e:
+            self._local_data._data = {}
 
 
         # Store the info string
@@ -1088,6 +1095,7 @@ class SmachViewerFrame(wx.Frame):
 
 def main():
     rclpy.init()
+
 
     from argparse import ArgumentParser
 
